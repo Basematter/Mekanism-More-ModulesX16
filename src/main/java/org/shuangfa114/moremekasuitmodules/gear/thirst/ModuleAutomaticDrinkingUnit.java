@@ -1,6 +1,5 @@
 package org.shuangfa114.moremekasuitmodules.gear.thirst;
 
-import dev.ghen.thirst.foundation.common.capability.ModAttachment;
 import mekanism.api.gear.*;
 import mekanism.common.capabilities.Capabilities;
 import mekanism.common.util.MekanismUtils;
@@ -14,6 +13,7 @@ import org.shuangfa114.moremekasuitmodules.MoreMekasuitModules;
 import org.shuangfa114.moremekasuitmodules.config.ModConfig;
 import org.shuangfa114.moremekasuitmodules.util.DrinkingWaterUtil;
 import org.shuangfa114.moremekasuitmodules.util.ModuleUtil;
+import org.shuangfa114.moremekasuitmodules.util.ThirstAccess;
 
 import java.util.function.Consumer;
 
@@ -23,8 +23,8 @@ import java.util.function.Consumer;
  * 水质由 {@link DrinkingWaterUtil} 判定：除脏水（purity = 0）外都接受，
  * 不再要求必须是 Purified（3）—— 那档水只以瓶子物品存在，进不了流体管道。
  * <p>
- * 能量按焦耳（J）统一计算：配置值本身就是 J，与 {@code getContainerEnergy} 同单位，
- * 不再做 FE 换算（原先 J 除以 FE 会把可用电量高估 2.5 倍）。
+ * 能量统一以 FE 表示：配置值是 FE，扣除时换算成焦耳（{@link ModuleUtil#feToJ}），
+ * 与模块的容器能量（焦耳）同单位后再比较。
  */
 public class ModuleAutomaticDrinkingUnit implements ICustomModule<ModuleAutomaticDrinkingUnit> {
     public static ResourceLocation icon = MoreMekasuitModules.rl(MekanismUtils.ResourceType.GUI_HUD.getPrefix() + "automatic_drinking_unit.png");
@@ -37,7 +37,11 @@ public class ModuleAutomaticDrinkingUnit implements ICustomModule<ModuleAutomati
         if (!MekanismUtils.isPlayingMode(player)) {
             return;
         }
-        int missing = 20 - player.getData(ModAttachment.PLAYER_THIRST).getThirst();
+        Object thirstData = ThirstAccess.getData(player);
+        if (thirstData == null) {
+            return;
+        }
+        int missing = 20 - ThirstAccess.getThirst(thirstData);
         if (missing <= 0) {
             return;
         }
@@ -67,7 +71,7 @@ public class ModuleAutomaticDrinkingUnit implements ICustomModule<ModuleAutomati
             return;
         }
         module.useEnergy(player, stack, energyPerDrinkingJ * portions);
-        player.getData(ModAttachment.PLAYER_THIRST).drink(
+        ThirstAccess.drink(thirstData,
                 ModConfig.base.thirstPerDrinking.get() * portions,
                 ModConfig.base.quenchedPerDrinking.get() * portions);
     }
