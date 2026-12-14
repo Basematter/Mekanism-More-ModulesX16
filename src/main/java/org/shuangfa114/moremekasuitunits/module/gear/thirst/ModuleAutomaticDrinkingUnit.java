@@ -1,6 +1,5 @@
 package org.shuangfa114.moremekasuitunits.module.gear.thirst;
 
-import dev.ghen.thirst.foundation.common.capability.ModCapabilities;
 import mekanism.api.gear.ICustomModule;
 import mekanism.api.gear.IHUDElement;
 import mekanism.api.gear.IModule;
@@ -15,6 +14,7 @@ import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 import org.shuangfa114.moremekasuitunits.MoreMekasuitUnits;
 import org.shuangfa114.moremekasuitunits.init.ModConfig;
 import org.shuangfa114.moremekasuitunits.util.DrinkingWaterUtil;
+import org.shuangfa114.moremekasuitunits.util.ThirstAccess;
 import org.shuangfa114.moremekasuitunits.util.UnitUtil;
 
 import java.util.Optional;
@@ -27,6 +27,7 @@ import java.util.function.Consumer;
  * 不再要求必须是 Purified（3）—— 那档水只以瓶子物品存在，进不了流体管道。
  * <p>
  * 能量统一以 FE 表示，扣除时换算成焦耳；按「一份」循环排液，保证水量/电量/口渴值同步。
+ * 口渴数据通过 {@link ThirstAccess} 访问（兼容 Thirst Was Taken 与 Thirst Was Reclaimed）。
  */
 public class ModuleAutomaticDrinkingUnit implements ICustomModule<ModuleAutomaticDrinkingUnit> {
     public static ResourceLocation icon = new ResourceLocation(MoreMekasuitUnits.MODID, MekanismUtils.ResourceType.GUI_HUD.getPrefix() + "automatic_drinking_unit.png");
@@ -39,46 +40,48 @@ public class ModuleAutomaticDrinkingUnit implements ICustomModule<ModuleAutomati
         if (!MekanismUtils.isPlayingMode(player)) {
             return;
         }
-        player.getCapability(ModCapabilities.PLAYER_THIRST).ifPresent(cap -> {
-            int missing = 20 - cap.getThirst();
-            if (missing <= 0) {
-                return;
-            }
-            ItemStack container = module.getContainer();
-            Optional<IFluidHandlerItem> capability = FluidUtil.getFluidHandler(container).resolve();
-            if (capability.isEmpty()) {
-                return;
-            }
-            IFluidHandlerItem handler = capability.get();
-            int mbPerDrinking = ModConfig.base.drinkingMBPerDrinking.get();
-            int available = DrinkingWaterUtil.getStoredAmount(handler) / mbPerDrinking;
-            if (available <= 0) {
-                return;
-            }
-            FloatingLong energyPerDrinkingJ = UnitUtil.feToJ(ModConfig.base.energyUsageAutomaticDrinking.get());
-            int affordable = energyPerDrinkingJ.isZero()
-                    ? Integer.MAX_VALUE
-                    : module.getContainerEnergy().divideToInt(energyPerDrinkingJ);
-            int toDrink = Math.min(missing, Math.min(available, affordable));
-            if (toDrink <= 0) {
-                return;
-            }
-            int portions = 0;
-            while (portions < toDrink && DrinkingWaterUtil.drainOnce(handler, mbPerDrinking) == mbPerDrinking) {
-                portions++;
-            }
-            if (portions <= 0) {
-                return;
-            }
-            // 流体能力作用在副本上，排液后必须写回，否则水实际没被扣掉
-            ItemStack drainedContainer = handler.getContainer();
-            if (drainedContainer != container) {
-                container.setTag(drainedContainer.getTag());
-            }
-            module.useEnergy(player, energyPerDrinkingJ.multiply(portions));
-            cap.drink(player, ModConfig.base.thirstPerDrinking.get() * portions,
-                    ModConfig.base.quenchedPerDrinking.get() * portions);
-        });
+        int currentThirst = ThirstAccess.getThirst(player);
+        if (currentThirst < 0) {
+            return;
+        }
+        int missing = 20 - currentThirst;
+        if (missing <= 0) {
+            return;
+        }
+        ItemStack container = module.getContainer();
+        Optional<IFluidHandlerItem> capability = FluidUtil.getFluidHandler(container).resolve();
+        if (capability.isEmpty()) {
+            return;
+        }
+        IFluidHandlerItem handler = capability.get();
+        int mbPerDrinking = ModConfig.base.drinkingMBPerDrinking.get();
+        int available = DrinkingWaterUtil.getStoredAmount(handler) / mbPerDrinking;
+        if (available <= 0) {
+            return;
+        }
+        FloatingLong energyPerDrinkingJ = UnitUtil.feToJ(ModConfig.base.energyUsageAutomaticDrinking.get());
+        int affordable = energyPerDrinkingJ.isZero()
+                ? Integer.MAX_VALUE
+                : module.getContainerEnergy().divideToInt(energyPerDrinkingJ);
+        int toDrink = Math.min(missing, Math.min(available, affordable));
+        if (toDrink <= 0) {
+            return;
+        }
+        int portions = 0;
+        while (portions < toDrink && DrinkingWaterUtil.drainOnce(handler, mbPerDrinking) == mbPerDrinking) {
+            portions++;
+        }
+        if (portions <= 0) {
+            return;
+        }
+        // 流体能力作用在副本上，排液后必须写回，否则水实际没被扣掉
+        ItemStack drainedContainer = handler.getContainer();
+        if (drainedContainer != container) {
+            container.setTag(drainedContainer.getTag());
+        }
+        module.useEnergy(player, energyPerDrinkingJ.multiply(portions));
+        ThirstAccess.drink(player, ModConfig.base.thirstPerDrinking.get() * portions,
+                ModConfig.base.quenchedPerDrinking.get() * portions);
     }
 
     @Override
