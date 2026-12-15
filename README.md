@@ -36,11 +36,11 @@ jar 在 [Releases](../../releases) 里。
 
 ## 关于生成式 AI
 
-本项目**部分代码由生成式 AI 辅助编写**，包括 1.21.1 移植与维护、口渴模组兼容、能量换算修复、TACZ 1.2.0 兼容等改动。
+本项目**部分代码由生成式 AI 辅助编写**。
 
 - AI 生成内容仅作为辅助，由维护者审阅、修改并决定是否发布
 - 生成式 AI 只是工具，项目整体仍以 MIT 协议开源，沿用同一版权与免责条款
 
 ---
 
-MIT 许可。代码原作者 [shuangfa114](https://github.com/shuangfas)，X16 贴图 Basematter。
+MIT 许可。代码原作者 [shuangfa114](https://github.com/shuangfas)。
